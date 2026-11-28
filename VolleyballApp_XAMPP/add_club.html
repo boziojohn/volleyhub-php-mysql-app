@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="styles/main.css">
+  <script>
+
+const roleLabels = {
+  admin: 'Διαχειριστής συστήματος',
+  club_admin: 'Διαχειριστής συλλόγου',
+  referee: 'Διαιτητής'
+};
+
+const statusLabels = {
+  pending: 'Σε αναμονή',
+  active: 'Ενεργός',
+  rejected: 'Απορριφθείς',
+  none: 'Χωρίς αποτέλεσμα',
+  valid: 'Επικυρωμένο'
+};
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
+
+function showMessage(target, message, type = 'success') {
+  const el = typeof target === 'string' ? document.querySelector(target) : target;
+  if (!el) return;
+  el.innerHTML = message ? `<div class="alert ${type}">${escapeHtml(message)}</div>` : '';
+}
+
+async function requestJson(url, options = {}) {
+  const response = await fetch(url, { credentials: 'same-origin', ...options });
+  let data = null;
+  try { data = await response.json(); } catch (err) { data = { ok: false, message: 'Μη έγκυρη απάντηση από τον διακομιστή.' }; }
+  if (!response.ok || data.ok === false) {
+    throw new Error(data.message || 'Παρουσιάστηκε σφάλμα.');
+  }
+  return data;
+}
+
+function formToJson(form) {
+  const data = new FormData(form);
+  const obj = {};
+  for (const [key, value] of data.entries()) obj[key] = value;
+  return obj;
+}
+
+function updateNavigation(session) {
+  const user = session?.user || null;
+  document.querySelectorAll('[data-auth="guest"]').forEach(el => el.classList.toggle('hidden', !!user));
+  document.querySelectorAll('[data-auth="auth"]').forEach(el => el.classList.toggle('hidden', !user));
+  document.querySelectorAll('[data-role]').forEach(el => {
+    const allowed = el.dataset.role.split(',').map(x => x.trim());
+    el.classList.toggle('hidden', !user || !allowed.includes(user.role));
+  });
+  const logoutLink = document.querySelector('#logoutLink');
+  if (logoutLink) {
+    logoutLink.onclick = async (event) => {
+      event.preventDefault();
+      await requestJson('php/logout.php', { method: 'POST' });
+      window.location.href = 'index.html';
+    };
+  }
+}
+
+function protectPage(session) {
+  const requires = document.body.dataset.requires;
+  if (!requires) return;
+  const user = session?.user || null;
+  if (requires === 'auth' && !user) {
+    window.location.href = 'login.html';
+    return;
+  }
+  const allowed = requires.split(',').map(x => x.trim());
+  if (requires !== 'auth' && (!user || !allowed.includes(user.role))) {
+    window.location.href = user ? 'index.html' : 'login.html';
+  }
+}
+
+function renderBadge(text, kind='') {
+  return `<span class="badge ${escapeHtml(kind)}">${escapeHtml(text)}</span>`;
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  const menuToggle = document.querySelector('.menu-toggle');
+  const navMenu = document.querySelector('.nav-menu');
+  if (menuToggle && navMenu) {
+    menuToggle.addEventListener('click', () => navMenu.classList.toggle('open'));
+  }
+
+  let session = { authenticated: false, user: null };
+  try { session = await requestJson('php/session.php'); } catch (err) {}
+  window.currentSession = session;
+  window.currentUser = session.user || null;
+  updateNavigation(session);
+  protectPage(session);
+  if (typeof window.pageInit === 'function') window.pageInit(session);
+});
+</script>
+  <title>Πρωτάθλημα Βόλεϊ | Προσθήκη Ομάδας</title>
+  <script>
+
+function emptyPlayer(index) {
+  return { jersey_number: index, first_name: '', last_name: '', position: '', birthdate: '' };
+}
+
+function todayIsoDate() {
+  const today = new Date();
+  today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+  return today.toISOString().slice(0, 10);
+}
+
+function validateBirthdatesNotFuture(form) {
+  const today = todayIsoDate();
+  const futureDate = Array.from(form.querySelectorAll('input[type="date"][name$="[birthdate]"]'))
+    .find(input => input.value && input.value > today);
+  if (futureDate) {
+    futureDate.focus();
+    showMessage('#clubFormMessage', 'Η ημερομηνία γέννησης παίκτη/παίκτριας δεν μπορεί να είναι μεταγενέστερη από τη σημερινή.', 'error');
+    return false;
+  }
+  return true;
+}
+
+function renderPlayerFields(players = []) {
+  const wrap = document.querySelector('#playersFields');
+  const maxBirthdate = todayIsoDate();
+  const rows = [];
+  for (let i = 0; i < 12; i++) {
+    const p = players[i] || emptyPlayer(i + 1);
+    rows.push(`<div class="player-row">
+      <div><label>#</label><input name="players[${i}][jersey_number]" type="number" min="1" max="99" value="${escapeHtml(p.jersey_number || i + 1)}" required></div>
+      <div><label>Όνομα</label><input name="players[${i}][first_name]" type="text" value="${escapeHtml(p.first_name)}" required></div>
+      <div><label>Επίθετο</label><input name="players[${i}][last_name]" type="text" value="${escapeHtml(p.last_name)}" required></div>
+      <div><label>Θέση</label><input name="players[${i}][position]" type="text" value="${escapeHtml(p.position)}" required></div>
+      <div><label>Ημ. γέννησης</label><input name="players[${i}][birthdate]" type="date" max="${maxBirthdate}" value="${escapeHtml(p.birthdate)}"></div>
+    </div>`);
+  }
+  wrap.innerHTML = rows.join('');
+}
+
+async function loadClubForEdit(session) {
+  const params = new URLSearchParams(location.search);
+  const id = params.get('id');
+  let data;
+  if (id) data = await requestJson(`php/clubs.php?id=${encodeURIComponent(id)}`);
+  else if (session.user.role === 'club_admin') data = await requestJson('php/clubs.php?mine=1');
+  else return;
+  const club = data.club;
+  if (!club) return;
+  document.querySelector('#club_id').value = club.id;
+  document.querySelector('#club_name').value = club.name || '';
+  document.querySelector('#coach').value = club.coach || '';
+  document.querySelector('#website').value = club.website || '';
+  document.querySelector('#video_url').value = club.video_url || '';
+  document.querySelector('#logo').value = club.logo || '';
+  document.querySelector('#photo').value = club.photo || '';
+  renderPlayerFields(club.players || []);
+  document.querySelector('#deleteClubBtn').classList.remove('hidden');
+}
+
+window.pageInit = async function(session) {
+  renderPlayerFields();
+  try { await loadClubForEdit(session); } catch (err) { showMessage('#clubFormMessage', err.message, 'error'); }
+  const form = document.querySelector('#clubForm');
+  form.addEventListener('submit', async (event) => {
+    const hasExistingLogo = document.querySelector('#logo')?.value.trim();
+    const hasExistingPhoto = document.querySelector('#photo')?.value.trim();
+    const hasNewLogo = document.querySelector('#logo_file')?.files.length > 0;
+    const hasNewPhoto = document.querySelector('#photo_file')?.files.length > 0;
+
+    if (!hasExistingLogo && !hasNewLogo) {
+      event.preventDefault();
+      showMessage('#clubFormMessage', 'Πρέπει να επιλέξεις αρχείο λογότυπου ομάδας.', 'error');
+      return;
+    }
+
+    if (!hasExistingPhoto && !hasNewPhoto) {
+      event.preventDefault();
+      showMessage('#clubFormMessage', 'Πρέπει να επιλέξεις αρχείο φωτογραφίας ομάδας.', 'error');
+      return;
+    }
+
+    event.preventDefault();
+    if (!validateBirthdatesNotFuture(form)) return;
+    try {
+      const data = await requestJson('php/save_club.php', { method: 'POST', body: new FormData(form) });
+      document.querySelector('#club_id').value = data.club_id;
+      document.querySelector('#deleteClubBtn').classList.remove('hidden');
+      showMessage('#clubFormMessage', data.message, 'success');
+    } catch (err) {
+      showMessage('#clubFormMessage', err.message, 'error');
+    }
+  });
+  document.querySelector('#deleteClubBtn').addEventListener('click', async () => {
+    const id = document.querySelector('#club_id').value;
+    if (!id || !confirm('Να διαγραφεί ο σύλλογος;')) return;
+    try {
+      const fd = new FormData(); fd.append('id', id);
+      const data = await requestJson('php/delete_club.php', { method: 'POST', body: fd });
+      showMessage('#clubFormMessage', data.message, 'success');
+      form.reset(); renderPlayerFields(); document.querySelector('#deleteClubBtn').classList.add('hidden');
+    } catch (err) { showMessage('#clubFormMessage', err.message, 'error'); }
+  });
+};
+</script>
+</head>
+<body data-requires="club_admin,admin">
+<header class="site-header">
+  <div class="container header-row">
+    <a class="brand" href="index.html"><span>Πρωτάθλημα Βόλεϊ</span></a>
+    <button class="menu-toggle" aria-label="Άνοιγμα μενού">☰ Μενού</button>
+    <nav class="nav-menu">
+      <ul class="nav-list">
+        <li><a href="index.html">Αρχική</a></li>
+        <li><a href="clubs.html">Ομάδες</a></li>
+        <li><a href="matches.html">Αγώνες</a></li>
+        <li><a href="table.html">Βαθμολογία</a></li>
+        <li><a href="add_result.html" data-role="referee,admin">Αποτέλεσμα</a></li>
+        <li><a href="add_club.html" data-role="club_admin,admin">Σύλλογος</a></li>
+        <li><a href="admin.html" data-role="admin">Διαχείριση</a></li>
+        <li><a href="profile.html" data-auth="auth">Προφίλ</a></li>
+        <li><a href="sign-up.html" data-auth="guest">Εγγραφή</a></li>
+        <li><a href="login.html" data-auth="guest">Είσοδος</a></li>
+        <li><a href="#" id="logoutLink" data-auth="auth">Έξοδος</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main>
+
+<section class="container">
+  <h1 class="page-title">Προσθήκη / επεξεργασία συλλόγου</h1>
+  <p class="lead">Ο διαχειριστής συλλόγου μπορεί να προσθέσει έναν μόνο σύλλογο και μετά να τον επεξεργάζεται. Ο διαχειριστής συστήματος μπορεί να επεξεργαστεί όλους τους συλλόγους.</p>
+  <article class="form-section">
+    <div id="clubFormMessage"></div>
+    <form id="clubForm" class="form-grid" method="post" action="php/save_club.php" enctype="multipart/form-data">
+      <input type="hidden" id="club_id" name="id">
+      <div class="form-grid two-col">
+        <div><label for="club_name">Όνομα ομάδας</label><input id="club_name" name="name" type="text" required></div>
+        <div><label for="coach">Προπονητής</label><input id="coach" name="coach" type="text" required></div>
+        <div><label for="website">Ιστότοπος ομάδας</label><input id="website" name="website" type="url" placeholder="https://example.com"></div>
+        <div><label for="video_url">Βίντεο στιγμιοτύπων</label><input id="video_url" name="video_url" type="text" placeholder="https://www.youtube.com/embed/... ή media/Video/videoplayback.mp4"></div>
+        <input id="logo" name="logo" type="hidden">
+        <input id="photo" name="photo" type="hidden">
+        <div>
+          <label for="logo_file">Λογότυπο ομάδας</label>
+          <input id="logo_file" name="logo_file" type="file" accept="image/*">
+          <small class="muted">Επίλεξε αρχείο εικόνας για το λογότυπο. Δεν χρειάζεται να γράψεις διαδρομή αρχείου.</small>
+        </div>
+        <div>
+          <label for="photo_file">Φωτογραφία ομάδας</label>
+          <input id="photo_file" name="photo_file" type="file" accept="image/*">
+          <small class="muted">Επίλεξε αρχείο εικόνας για τη φωτογραφία της ομάδας. Δεν χρειάζεται να γράψεις διαδρομή αρχείου.</small>
+        </div>
+      </div>
+      <fieldset><legend>Παίκτες / παίκτριες</legend><div id="playersFields" class="form-grid"></div></fieldset>
+      <div class="actions"><input type="submit" value="Αποθήκευση συλλόγου"><button type="button" id="deleteClubBtn" class="danger hidden">Διαγραφή συλλόγου</button></div>
+    </form>
+  </article>
+</section>
+
+</main>
+<footer class="site-footer"><div class="container"><strong>Πρωτάθλημα Βόλεϊ</strong> · Πλήρης ενημέρωση για ομάδες, αγώνες, αποτελέσματα και βαθμολογία.</div></footer>
+</body>
+</html>

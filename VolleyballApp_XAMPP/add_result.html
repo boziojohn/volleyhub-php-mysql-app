@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="styles/main.css">
+  <script>
+const roleLabels = {
+  admin: 'Διαχειριστής συστήματος',
+  club_admin: 'Διαχειριστής συλλόγου',
+  referee: 'Διαιτητής'
+};
+
+const statusLabels = {
+  pending: 'Σε αναμονή',
+  active: 'Ενεργός',
+  rejected: 'Απορριφθείς',
+  none: 'Χωρίς αποτέλεσμα',
+  valid: 'Επικυρωμένο'
+};
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
+
+function showMessage(target, message, type = 'success') {
+  const el = typeof target === 'string' ? document.querySelector(target) : target;
+  if (!el) return;
+  el.innerHTML = message ? `<div class="alert ${type}">${escapeHtml(message)}</div>` : '';
+}
+
+async function requestJson(url, options = {}) {
+  const response = await fetch(url, { credentials: 'same-origin', ...options });
+  let data = null;
+  try { data = await response.json(); } catch (err) { data = { ok: false, message: 'Μη έγκυρη απάντηση από τον διακομιστή.' }; }
+  if (!response.ok || data.ok === false) {
+    throw new Error(data.message || 'Παρουσιάστηκε σφάλμα.');
+  }
+  return data;
+}
+
+function formToJson(form) {
+  const data = new FormData(form);
+  const obj = {};
+  for (const [key, value] of data.entries()) obj[key] = value;
+  return obj;
+}
+
+function updateNavigation(session) {
+  const user = session?.user || null;
+  document.querySelectorAll('[data-auth="guest"]').forEach(el => el.classList.toggle('hidden', !!user));
+  document.querySelectorAll('[data-auth="auth"]').forEach(el => el.classList.toggle('hidden', !user));
+  document.querySelectorAll('[data-role]').forEach(el => {
+    const allowed = el.dataset.role.split(',').map(x => x.trim());
+    el.classList.toggle('hidden', !user || !allowed.includes(user.role));
+  });
+  const logoutLink = document.querySelector('#logoutLink');
+  if (logoutLink) {
+    logoutLink.onclick = async (event) => {
+      event.preventDefault();
+      await requestJson('php/logout.php', { method: 'POST' });
+      window.location.href = 'index.html';
+    };
+  }
+}
+
+function protectPage(session) {
+  const requires = document.body.dataset.requires;
+  if (!requires) return;
+  const user = session?.user || null;
+  if (requires === 'auth' && !user) {
+    window.location.href = 'login.html';
+    return;
+  }
+  const allowed = requires.split(',').map(x => x.trim());
+  if (requires !== 'auth' && (!user || !allowed.includes(user.role))) {
+    window.location.href = user ? 'index.html' : 'login.html';
+  }
+}
+
+function renderBadge(text, kind='') {
+  return `<span class="badge ${escapeHtml(kind)}">${escapeHtml(text)}</span>`;
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  const menuToggle = document.querySelector('.menu-toggle');
+  const navMenu = document.querySelector('.nav-menu');
+  if (menuToggle && navMenu) {
+    menuToggle.addEventListener('click', () => navMenu.classList.toggle('open'));
+  }
+
+  let session = { authenticated: false, user: null };
+  try { session = await requestJson('php/session.php'); } catch (err) {}
+  window.currentSession = session;
+  window.currentUser = session.user || null;
+  updateNavigation(session);
+  protectPage(session);
+  if (typeof window.pageInit === 'function') window.pageInit(session);
+});
+</script>
+  <title>Πρωτάθλημα Βόλεϊ | Προσθήκη Αποτελέσματος</title>
+  <script>
+window.pageInit = async function() {
+  const select = document.querySelector('#match_id');
+  const params = new URLSearchParams(location.search);
+  const selectedId = params.get('match_id');
+  try {
+    const data = await requestJson('php/matches.php?status=none');
+    select.innerHTML = '<option value="">Επιλογή αγώνα</option>' + data.matches.map(m => `<option value="${m.id}" ${String(m.id)===String(selectedId)?'selected':''}>${escapeHtml('Αγ. ' + m.round_number + ': ' + m.home_team_name + ' - ' + m.away_team_name)}</option>`).join('');
+  } catch (err) { showMessage('#resultMessage', err.message, 'error'); }
+
+  const form = document.querySelector('#resultForm');
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+      const data = await requestJson('php/add_result.php', { method: 'POST', body: new FormData(form) });
+      showMessage('#resultMessage', data.message, 'success');
+      form.reset();
+    } catch (err) { showMessage('#resultMessage', err.message, 'error'); }
+  });
+};
+</script>
+</head>
+<body data-requires="referee,admin">
+<header class="site-header">
+  <div class="container header-row">
+    <a class="brand" href="index.html"><span>Πρωτάθλημα Βόλεϊ</span></a>
+    <button class="menu-toggle" aria-label="Άνοιγμα μενού">☰ Μενού</button>
+    <nav class="nav-menu">
+      <ul class="nav-list">
+        <li><a href="index.html">Αρχική</a></li>
+        <li><a href="clubs.html">Ομάδες</a></li>
+        <li><a href="matches.html">Αγώνες</a></li>
+        <li><a href="table.html">Βαθμολογία</a></li>
+        <li><a href="add_result.html" data-role="referee,admin">Αποτέλεσμα</a></li>
+        <li><a href="add_club.html" data-role="club_admin,admin">Σύλλογος</a></li>
+        <li><a href="admin.html" data-role="admin">Διαχείριση</a></li>
+        <li><a href="profile.html" data-auth="auth">Προφίλ</a></li>
+        <li><a href="sign-up.html" data-auth="guest">Εγγραφή</a></li>
+        <li><a href="login.html" data-auth="guest">Είσοδος</a></li>
+        <li><a href="#" id="logoutLink" data-auth="auth">Έξοδος</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main>
+
+<section class="container login-card">
+  <h1 class="page-title">Καταχώρηση αποτελέσματος</h1>
+  <article class="form-section">
+   <div id="resultMessage"></div>
+    <form id="resultForm" class="form-grid">
+      <div><label for="match_id">Αγώνας</label><select id="match_id" name="match_id" required></select></div>
+      <div class="form-grid two-col">
+        <div><label>Σετ 1 - Γηπεδούχος</label><input name="set1_home" type="number" min="0" max="40" required></div>
+        <div><label>Σετ 1 - Φιλοξενούμενος</label><input name="set1_away" type="number" min="0" max="40" required></div>
+        <div><label>Σετ 2 - Γηπεδούχος</label><input name="set2_home" type="number" min="0" max="40" required></div>
+        <div><label>Σετ 2 - Φιλοξενούμενος</label><input name="set2_away" type="number" min="0" max="40" required></div>
+        <div><label>Σετ 3 - Γηπεδούχος</label><input name="set3_home" type="number" min="0" max="40" required></div>
+        <div><label>Σετ 3 - Φιλοξενούμενος</label><input name="set3_away" type="number" min="0" max="40" required></div>
+        <div><label>Σετ 4 - Γηπεδούχος</label><input name="set4_home" type="number" min="0" max="40"></div>
+        <div><label>Σετ 4 - Φιλοξενούμενος</label><input name="set4_away" type="number" min="0" max="40"></div>
+        <div><label>Σετ 5 - Γηπεδούχος</label><input name="set5_home" type="number" min="0" max="40"></div>
+        <div><label>Σετ 5 - Φιλοξενούμενος</label><input name="set5_away" type="number" min="0" max="40"></div>
+      </div>
+      <div><input type="submit" value="Καταχώρηση για έλεγχο"></div>
+    </form>
+  </article>
+</section>
+
+</main>
+<footer class="site-footer"><div class="container"><strong>Πρωτάθλημα Βόλεϊ</strong> · Πλήρης ενημέρωση για ομάδες, αγώνες, αποτελέσματα και βαθμολογία.</div></footer>
+</body>
+</html>

@@ -1,0 +1,676 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "VolleyballApp REST API",
+    "version": "1.0.0",
+    "description": "REST API για τη διαχείριση συλλόγων του πρωταθλήματος βόλεϊ. Το API ακολουθεί τη λογική CRUD του μαθήματος: GET για ανάκτηση, POST για προσθήκη, PUT για ενημέρωση και DELETE για διαγραφή."
+  },
+  "servers": [
+    {
+      "url": "http://localhost/VolleyballApp_XAMPP",
+      "description": "Τοπική εγκατάσταση σε XAMPP"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Clubs",
+      "description": "CRUD λειτουργίες για τους συλλόγους"
+    }
+  ],
+  "paths": {
+    "/api.php": {
+      "get": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Εμφάνιση όλων των συλλόγων ή ενός συλλόγου με query parameter",
+        "description": "Χωρίς id επιστρέφει όλους τους συλλόγους. Με id επιστρέφει έναν συγκεκριμένο σύλλογο.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "description": "ID συλλόγου. Αν δοθεί, επιστρέφεται μόνο ο συγκεκριμένος σύλλογος.",
+            "schema": {
+              "type": "integer",
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Επιτυχής ανάκτηση δεδομένων",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ClubListResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ClubSingleResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Προσθήκη νέου συλλόγου",
+        "description": "Δημιουργεί νέο σύλλογο και επιστρέφει το id του νέου συλλόγου.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubInput"
+              },
+              "examples": {
+                "exampleClub": {
+                  "summary": "Παράδειγμα νέου συλλόγου",
+                  "value": {
+                    "name": "Νέος Σύλλογος",
+                    "coach": "Νίκος Παπαδόπουλος",
+                    "website": "https://example.com",
+                    "video_url": "https://www.youtube.com/embed/example",
+                    "logo": "media/logos/new-logo.png",
+                    "photo": "media/photos/new-photo.jpg",
+                    "players": [
+                      {
+                        "jersey_number": 1,
+                        "first_name": "Παίκτης",
+                        "last_name": "Ένα",
+                        "position": "Πασαδόρος",
+                        "birthdate": "2000-01-01"
+                      },
+                      {
+                        "jersey_number": 2,
+                        "first_name": "Παίκτης",
+                        "last_name": "Δύο",
+                        "position": "Ακραίος",
+                        "birthdate": "2000-02-01"
+                      },
+                      {
+                        "jersey_number": 3,
+                        "first_name": "Παίκτης",
+                        "last_name": "Τρία",
+                        "position": "Κεντρικός",
+                        "birthdate": "2000-03-01"
+                      },
+                      {
+                        "jersey_number": 4,
+                        "first_name": "Παίκτης",
+                        "last_name": "Τέσσερα",
+                        "position": "Λίμπερο",
+                        "birthdate": "2000-04-01"
+                      },
+                      {
+                        "jersey_number": 5,
+                        "first_name": "Παίκτης",
+                        "last_name": "Πέντε",
+                        "position": "Διαγώνιος",
+                        "birthdate": "2000-05-01"
+                      },
+                      {
+                        "jersey_number": 6,
+                        "first_name": "Παίκτης",
+                        "last_name": "Έξι",
+                        "position": "Ακραίος",
+                        "birthdate": "2000-06-01"
+                      },
+                      {
+                        "jersey_number": 7,
+                        "first_name": "Παίκτης",
+                        "last_name": "Επτά",
+                        "position": "Κεντρικός",
+                        "birthdate": "2000-07-01"
+                      },
+                      {
+                        "jersey_number": 8,
+                        "first_name": "Παίκτης",
+                        "last_name": "Οκτώ",
+                        "position": "Πασαδόρος",
+                        "birthdate": "2000-08-01"
+                      },
+                      {
+                        "jersey_number": 9,
+                        "first_name": "Παίκτης",
+                        "last_name": "Εννέα",
+                        "position": "Λίμπερο",
+                        "birthdate": "2000-09-01"
+                      },
+                      {
+                        "jersey_number": 10,
+                        "first_name": "Παίκτης",
+                        "last_name": "Δέκα",
+                        "position": "Ακραίος",
+                        "birthdate": "2000-10-01"
+                      },
+                      {
+                        "jersey_number": 11,
+                        "first_name": "Παίκτης",
+                        "last_name": "Έντεκα",
+                        "position": "Κεντρικός",
+                        "birthdate": "2000-11-01"
+                      },
+                      {
+                        "jersey_number": 12,
+                        "first_name": "Παίκτης",
+                        "last_name": "Δώδεκα",
+                        "position": "Διαγώνιος",
+                        "birthdate": "2000-12-01"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Ο σύλλογος δημιουργήθηκε",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Τροποποίηση υπάρχοντος συλλόγου με query parameter id",
+        "description": "Ενημερώνει τα στοιχεία συλλόγου με βάση το id.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "description": "ID συλλόγου που θα ενημερωθεί",
+            "schema": {
+              "type": "integer",
+              "example": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ο σύλλογος ενημερώθηκε",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Διαγραφή συλλόγου με query parameter id",
+        "description": "Διαγράφει έναν σύλλογο από τη βάση δεδομένων.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "description": "ID συλλόγου που θα διαγραφεί",
+            "schema": {
+              "type": "integer",
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ο σύλλογος διαγράφηκε",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/api/all": {
+      "get": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Εμφάνιση όλων των συλλόγων",
+        "description": "Φιλικό endpoint που αντιστοιχεί στο GET api.php χωρίς παράμετρο id.",
+        "responses": {
+          "200": {
+            "description": "Επιστρέφει όλους τους συλλόγους",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/add": {
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Προσθήκη νέου συλλόγου",
+        "description": "Φιλικό endpoint που αντιστοιχεί στο POST api.php.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Ο σύλλογος δημιουργήθηκε",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/{id}": {
+      "get": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Εμφάνιση ενός συλλόγου",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClubIdPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Επιστρέφει έναν σύλλογο",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubSingleResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Τροποποίηση συλλόγου",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClubIdPath"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ο σύλλογος ενημερώθηκε",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Διαγραφή συλλόγου",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClubIdPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ο σύλλογος διαγράφηκε",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "ClubIdPath": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "ID συλλόγου",
+        "schema": {
+          "type": "integer",
+          "example": 1
+        }
+      }
+    },
+    "schemas": {
+      "Player": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "club_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "jersey_number": {
+            "type": "integer",
+            "example": 10
+          },
+          "first_name": {
+            "type": "string",
+            "example": "Γιάννης"
+          },
+          "last_name": {
+            "type": "string",
+            "example": "Παπαδόπουλος"
+          },
+          "position": {
+            "type": "string",
+            "example": "Ακραίος"
+          },
+          "birthdate": {
+            "type": "string",
+            "format": "date",
+            "example": "2000-01-01"
+          }
+        }
+      },
+      "PlayerInput": {
+        "type": "object",
+        "required": [
+          "jersey_number",
+          "first_name",
+          "last_name",
+          "position"
+        ],
+        "properties": {
+          "jersey_number": {
+            "type": "integer",
+            "example": 10
+          },
+          "first_name": {
+            "type": "string",
+            "example": "Γιάννης"
+          },
+          "last_name": {
+            "type": "string",
+            "example": "Παπαδόπουλος"
+          },
+          "position": {
+            "type": "string",
+            "example": "Ακραίος"
+          },
+          "birthdate": {
+            "type": "string",
+            "format": "date",
+            "example": "2000-01-01"
+          }
+        }
+      },
+      "Club": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "example": "Ολυμπιακός"
+          },
+          "logo": {
+            "type": "string",
+            "example": "media/logos/olympiacos.png"
+          },
+          "photo": {
+            "type": "string",
+            "example": "media/photos/olympiacos.jpg"
+          },
+          "coach": {
+            "type": "string",
+            "example": "Προπονητής Ομάδας"
+          },
+          "website": {
+            "type": "string",
+            "example": "https://example.com"
+          },
+          "video_url": {
+            "type": "string",
+            "example": "https://www.youtube.com/embed/example"
+          },
+          "owner_user_id": {
+            "type": "integer",
+            "nullable": true,
+            "example": 2
+          },
+          "owner_username": {
+            "type": "string",
+            "nullable": true,
+            "example": "clubadmin"
+          },
+          "players": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Player"
+            }
+          }
+        }
+      },
+      "ClubInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "logo",
+          "photo",
+          "coach",
+          "players"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Νέος Σύλλογος"
+          },
+          "logo": {
+            "type": "string",
+            "example": "media/logos/new-logo.png"
+          },
+          "photo": {
+            "type": "string",
+            "example": "media/photos/new-photo.jpg"
+          },
+          "coach": {
+            "type": "string",
+            "example": "Νίκος Παπαδόπουλος"
+          },
+          "website": {
+            "type": "string",
+            "example": "https://example.com"
+          },
+          "video_url": {
+            "type": "string",
+            "example": "https://www.youtube.com/embed/example"
+          },
+          "players": {
+            "type": "array",
+            "minItems": 12,
+            "items": {
+              "$ref": "#/components/schemas/PlayerInput"
+            }
+          }
+        }
+      },
+      "ClubListResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "example": true
+          },
+          "clubs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Club"
+            }
+          }
+        }
+      },
+      "ClubSingleResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "example": true
+          },
+          "club": {
+            "$ref": "#/components/schemas/Club"
+          }
+        }
+      },
+      "MutationResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "Ο σύλλογος προστέθηκε μέσω του REST API."
+          },
+          "club_id": {
+            "type": "integer",
+            "example": 1
+          }
+        }
+      },
+      "MessageResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "Ο σύλλογος διαγράφηκε μέσω του REST API."
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "example": false
+          },
+          "message": {
+            "type": "string",
+            "example": "Δεν βρέθηκε σύλλογος."
+          }
+        }
+      }
+    },
+    "responses": {
+      "NotFound": {
+        "description": "Δεν βρέθηκε ο πόρος",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "ValidationError": {
+        "description": "Λανθασμένα ή ελλιπή δεδομένα",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      }
+    }
+  }
+}

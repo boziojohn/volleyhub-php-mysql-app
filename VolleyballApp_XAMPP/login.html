@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="styles/main.css">
+  <script>
+const roleLabels = {
+  admin: 'Διαχειριστής συστήματος',
+  club_admin: 'Διαχειριστής συλλόγου',
+  referee: 'Διαιτητής'
+};
+
+const statusLabels = {
+  pending: 'Σε αναμονή',
+  active: 'Ενεργός',
+  rejected: 'Απορριφθείς',
+  none: 'Χωρίς αποτέλεσμα',
+  valid: 'Επικυρωμένο'
+};
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
+
+function showMessage(target, message, type = 'success') {
+  const el = typeof target === 'string' ? document.querySelector(target) : target;
+  if (!el) return;
+  el.innerHTML = message ? `<div class="alert ${type}">${escapeHtml(message)}</div>` : '';
+}
+
+async function requestJson(url, options = {}) {
+  const response = await fetch(url, { credentials: 'same-origin', ...options });
+  let data = null;
+  try { data = await response.json(); } catch (err) { data = { ok: false, message: 'Μη έγκυρη απάντηση από τον διακομιστή.' }; }
+  if (!response.ok || data.ok === false) {
+    throw new Error(data.message || 'Παρουσιάστηκε σφάλμα.');
+  }
+  return data;
+}
+
+function formToJson(form) {
+  const data = new FormData(form);
+  const obj = {};
+  for (const [key, value] of data.entries()) obj[key] = value;
+  return obj;
+}
+
+function updateNavigation(session) {
+  const user = session?.user || null;
+  document.querySelectorAll('[data-auth="guest"]').forEach(el => el.classList.toggle('hidden', !!user));
+  document.querySelectorAll('[data-auth="auth"]').forEach(el => el.classList.toggle('hidden', !user));
+  document.querySelectorAll('[data-role]').forEach(el => {
+    const allowed = el.dataset.role.split(',').map(x => x.trim());
+    el.classList.toggle('hidden', !user || !allowed.includes(user.role));
+  });
+  const logoutLink = document.querySelector('#logoutLink');
+  if (logoutLink) {
+    logoutLink.onclick = async (event) => {
+      event.preventDefault();
+      await requestJson('php/logout.php', { method: 'POST' });
+      window.location.href = 'index.html';
+    };
+  }
+}
+
+function protectPage(session) {
+  const requires = document.body.dataset.requires;
+  if (!requires) return;
+  const user = session?.user || null;
+  if (requires === 'auth' && !user) {
+    window.location.href = 'login.html';
+    return;
+  }
+  const allowed = requires.split(',').map(x => x.trim());
+  if (requires !== 'auth' && (!user || !allowed.includes(user.role))) {
+    window.location.href = user ? 'index.html' : 'login.html';
+  }
+}
+
+function renderBadge(text, kind='') {
+  return `<span class="badge ${escapeHtml(kind)}">${escapeHtml(text)}</span>`;
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  const menuToggle = document.querySelector('.menu-toggle');
+  const navMenu = document.querySelector('.nav-menu');
+  if (menuToggle && navMenu) {
+    menuToggle.addEventListener('click', () => navMenu.classList.toggle('open'));
+  }
+
+  let session = { authenticated: false, user: null };
+  try { session = await requestJson('php/session.php'); } catch (err) {}
+  window.currentSession = session;
+  window.currentUser = session.user || null;
+  updateNavigation(session);
+  protectPage(session);
+  if (typeof window.pageInit === 'function') window.pageInit(session);
+});
+</script>
+  <title>Πρωτάθλημα Βόλεϊ | Είσοδος</title>
+  <script>
+window.pageInit = function() {
+  const form = document.querySelector('#loginForm');
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    showMessage('#loginMessage', '');
+    try {
+      const data = await requestJson('php/login.php', { method: 'POST', body: new FormData(form) });
+      showMessage('#loginMessage', data.message, 'success');
+      setTimeout(() => window.location.href = 'index.html', 600);
+    } catch (err) {
+      showMessage('#loginMessage', err.message, 'error');
+    }
+  });
+};
+</script>
+</head>
+<body >
+<header class="site-header">
+  <div class="container header-row">
+    <a class="brand" href="index.html"><span>Πρωτάθλημα Βόλεϊ</span></a>
+    <button class="menu-toggle" aria-label="Άνοιγμα μενού">☰ Μενού</button>
+    <nav class="nav-menu">
+      <ul class="nav-list">
+        <li><a href="index.html">Αρχική</a></li>
+        <li><a href="clubs.html">Ομάδες</a></li>
+        <li><a href="matches.html">Αγώνες</a></li>
+        <li><a href="table.html">Βαθμολογία</a></li>
+        <li><a href="add_result.html" data-role="referee,admin">Αποτέλεσμα</a></li>
+        <li><a href="add_club.html" data-role="club_admin,admin">Σύλλογος</a></li>
+        <li><a href="admin.html" data-role="admin">Διαχείριση</a></li>
+        <li><a href="profile.html" data-auth="auth">Προφίλ</a></li>
+        <li><a href="sign-up.html" data-auth="guest">Εγγραφή</a></li>
+        <li><a href="login.html" data-auth="guest">Είσοδος</a></li>
+        <li><a href="#" id="logoutLink" data-auth="auth">Έξοδος</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main>
+
+<section class="container login-card">
+  <h1 class="page-title">Είσοδος χρήστη</h1>
+  <article class="form-section">
+  <div id="loginMessage"></div>
+    <form id="loginForm" class="form-grid">
+      <div><label for="username">Όνομα χρήστη</label><input id="username" name="username" type="text" required autocomplete="username"></div>
+      <div><label for="password">Κωδικός πρόσβασης</label><input id="password" name="password" type="password" required autocomplete="current-password"></div>
+      <div><input type="submit" value="Σύνδεση"></div>
+    </form>
+    <div class="auth-links"><a href="sign-up.html">Νέος χρήστης; Εγγραφή</a></div>
+  </article>
+</section>
+
+</main>
+<footer class="site-footer"><div class="container"><strong>Πρωτάθλημα Βόλεϊ</strong> · Πλήρης ενημέρωση για ομάδες, αγώνες, αποτελέσματα και βαθμολογία.</div></footer>
+</body>
+</html>

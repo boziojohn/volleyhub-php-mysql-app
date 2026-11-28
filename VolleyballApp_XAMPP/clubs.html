@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="styles/main.css">
+  <script>
+const roleLabels = {
+  admin: 'Διαχειριστής συστήματος',
+  club_admin: 'Διαχειριστής συλλόγου',
+  referee: 'Διαιτητής'
+};
+
+const statusLabels = {
+  pending: 'Σε αναμονή',
+  active: 'Ενεργός',
+  rejected: 'Απορριφθείς',
+  none: 'Χωρίς αποτέλεσμα',
+  valid: 'Επικυρωμένο'
+};
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
+
+function showMessage(target, message, type = 'success') {
+  const el = typeof target === 'string' ? document.querySelector(target) : target;
+  if (!el) return;
+  el.innerHTML = message ? `<div class="alert ${type}">${escapeHtml(message)}</div>` : '';
+}
+
+async function requestJson(url, options = {}) {
+  const response = await fetch(url, { credentials: 'same-origin', ...options });
+  let data = null;
+  try { data = await response.json(); } catch (err) { data = { ok: false, message: 'Μη έγκυρη απάντηση από τον διακομιστή.' }; }
+  if (!response.ok || data.ok === false) {
+    throw new Error(data.message || 'Παρουσιάστηκε σφάλμα.');
+  }
+  return data;
+}
+
+function formToJson(form) {
+  const data = new FormData(form);
+  const obj = {};
+  for (const [key, value] of data.entries()) obj[key] = value;
+  return obj;
+}
+
+function updateNavigation(session) {
+  const user = session?.user || null;
+  document.querySelectorAll('[data-auth="guest"]').forEach(el => el.classList.toggle('hidden', !!user));
+  document.querySelectorAll('[data-auth="auth"]').forEach(el => el.classList.toggle('hidden', !user));
+  document.querySelectorAll('[data-role]').forEach(el => {
+    const allowed = el.dataset.role.split(',').map(x => x.trim());
+    el.classList.toggle('hidden', !user || !allowed.includes(user.role));
+  });
+  const logoutLink = document.querySelector('#logoutLink');
+  if (logoutLink) {
+    logoutLink.onclick = async (event) => {
+      event.preventDefault();
+      await requestJson('php/logout.php', { method: 'POST' });
+      window.location.href = 'index.html';
+    };
+  }
+}
+
+function protectPage(session) {
+  const requires = document.body.dataset.requires;
+  if (!requires) return;
+  const user = session?.user || null;
+  if (requires === 'auth' && !user) {
+    window.location.href = 'login.html';
+    return;
+  }
+  const allowed = requires.split(',').map(x => x.trim());
+  if (requires !== 'auth' && (!user || !allowed.includes(user.role))) {
+    window.location.href = user ? 'index.html' : 'login.html';
+  }
+}
+
+function renderBadge(text, kind='') {
+  return `<span class="badge ${escapeHtml(kind)}">${escapeHtml(text)}</span>`;
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  const menuToggle = document.querySelector('.menu-toggle');
+  const navMenu = document.querySelector('.nav-menu');
+  if (menuToggle && navMenu) {
+    menuToggle.addEventListener('click', () => navMenu.classList.toggle('open'));
+  }
+
+  let session = { authenticated: false, user: null };
+  try { session = await requestJson('php/session.php'); } catch (err) {}
+  window.currentSession = session;
+  window.currentUser = session.user || null;
+  updateNavigation(session);
+  protectPage(session);
+  if (typeof window.pageInit === 'function') window.pageInit(session);
+});
+</script>
+  <title>Πρωτάθλημα Βόλεϊ | Ομάδες</title>
+  <script>
+function canEditClub(club, user) {
+  if (!user) return false;
+  return user.role === 'admin' || (user.role === 'club_admin' && Number(club.owner_user_id) === Number(user.id));
+}
+
+
+function getVideoMarkup(videoUrl, clubName) {
+  if (!videoUrl) return '';
+  const value = String(videoUrl).trim();
+  if (!value) return '';
+  let embedUrl = value;
+  const youtubeWatch = value.match(/youtube\.com\/watch\?v=([^&]+)/);
+  const youtubeShort = value.match(/youtu\.be\/([^?&]+)/);
+  if (youtubeWatch) embedUrl = `https://www.youtube.com/embed/${youtubeWatch[1]}`;
+  if (youtubeShort) embedUrl = `https://www.youtube.com/embed/${youtubeShort[1]}`;
+  const safeUrl = escapeHtml(embedUrl);
+  const safeTitle = escapeHtml(`Βίντεο στιγμιοτύπων ${clubName || 'ομάδας'}`);
+  if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(value)) {
+    return `<div class="club-video"><h3>Βίντεο στιγμιοτύπων</h3><video controls preload="metadata"><source src="${safeUrl}" type="video/mp4">Το πρόγραμμα περιήγησης δεν υποστηρίζει αναπαραγωγή βίντεο.</video></div>`;
+  }
+  return `<div class="club-video"><h3>Βίντεο στιγμιοτύπων</h3><iframe src="${safeUrl}" title="${safeTitle}" loading="lazy" allowfullscreen></iframe></div>`;
+}
+
+function renderClub(club) {
+  const user = window.currentUser;
+  const playersRows = (club.players || []).map(p => `
+    <tr>
+      <td>${escapeHtml(p.jersey_number)}</td>
+      <td>${escapeHtml(p.first_name)} ${escapeHtml(p.last_name)}</td>
+      <td>${escapeHtml(p.position)}</td>
+      <td>${escapeHtml(p.birthdate || '-')}</td>
+    </tr>`).join('');
+  const actions = canEditClub(club, user) ? `<div class="actions"><a class="btn small" href="add_club.html?id=${club.id}">Επεξεργασία</a></div>` : '';
+  const video = getVideoMarkup(club.video_url, club.name);
+  return `<article class="card club-card">
+    <div class="club-header">
+      <img class="logo" src="${escapeHtml(club.logo || 'media/logos/AEK-Logo.jpg')}" alt="Λογότυπο ${escapeHtml(club.name)}">
+      <div><h2 class="section-title">${escapeHtml(club.name)}</h2><div class="muted">Προπονητής: ${escapeHtml(club.coach || '-')}</div></div>
+    </div>
+    <div class="club-photo"><img src="${escapeHtml(club.photo || 'media/photos/index-photo.jpg')}" alt="Φωτογραφία ${escapeHtml(club.name)}"></div>
+    ${video}
+    <div class="club-meta">
+      <div class="meta-row"><span>Ιστότοπος</span><span>${club.website ? `<a href="${escapeHtml(club.website)}" target="_blank" rel="noopener">${escapeHtml(club.website)}</a>` : '-'}</span></div>
+      <div class="meta-row"><span>Υπεύθυνος</span><span>${escapeHtml(club.owner_username || '-')}</span></div>
+    </div>
+    <h3>Ρόστερ</h3>
+    <div class="table-wrap"><table><thead><tr><th>#</th><th>Ονοματεπώνυμο</th><th>Θέση</th><th>Ημ. γέννησης</th></tr></thead><tbody>${playersRows}</tbody></table></div>
+    ${actions}
+  </article>`;
+}
+
+window.pageInit = async function() {
+  const list = document.querySelector('#clubsList');
+  try {
+    const data = await requestJson('php/clubs.php');
+    if (!data.clubs.length) {
+      showMessage('#clubsMessage', 'Δεν υπάρχουν καταχωρημένοι σύλλογοι.', 'warning');
+      return;
+    }
+    list.innerHTML = data.clubs.map(renderClub).join('');
+  } catch (err) {
+    showMessage('#clubsMessage', err.message, 'error');
+  }
+};
+</script>
+</head>
+<body >
+<header class="site-header">
+  <div class="container header-row">
+    <a class="brand" href="index.html"><span>Πρωτάθλημα Βόλεϊ</span></a>
+    <button class="menu-toggle" aria-label="Άνοιγμα μενού">☰ Μενού</button>
+    <nav class="nav-menu">
+      <ul class="nav-list">
+        <li><a href="index.html">Αρχική</a></li>
+        <li><a href="clubs.html">Ομάδες</a></li>
+        <li><a href="matches.html">Αγώνες</a></li>
+        <li><a href="table.html">Βαθμολογία</a></li>
+        <li><a href="add_result.html" data-role="referee,admin">Αποτέλεσμα</a></li>
+        <li><a href="add_club.html" data-role="club_admin,admin">Σύλλογος</a></li>
+        <li><a href="admin.html" data-role="admin">Διαχείριση</a></li>
+        <li><a href="profile.html" data-auth="auth">Προφίλ</a></li>
+        <li><a href="sign-up.html" data-auth="guest">Εγγραφή</a></li>
+        <li><a href="login.html" data-auth="guest">Είσοδος</a></li>
+        <li><a href="#" id="logoutLink" data-auth="auth">Έξοδος</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main>
+
+<section class="container">
+  <h1 class="page-title">Ομάδες πρωταθλήματος</h1>
+  <div class="club-toolbar" data-role="club_admin,admin"><a class="btn" href="add_club.html">Προσθήκη / Επεξεργασία ομάδας</a></div>
+  <div id="clubsMessage"></div>
+  <div id="clubsList" class="grid-2"></div>
+</section>
+
+</main>
+<footer class="site-footer"><div class="container"><strong>Πρωτάθλημα Βόλεϊ</strong> · Πλήρης ενημέρωση για ομάδες, αγώνες, αποτελέσματα και βαθμολογία.</div></footer>
+</body>
+</html>

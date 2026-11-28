@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="styles/main.css">
+  <script>
+
+const roleLabels = {
+  admin: 'Διαχειριστής συστήματος',
+  club_admin: 'Διαχειριστής συλλόγου',
+  referee: 'Διαιτητής'
+};
+
+const statusLabels = {
+  pending: 'Σε αναμονή',
+  active: 'Ενεργός',
+  rejected: 'Απορριφθείς',
+  none: 'Χωρίς αποτέλεσμα',
+  valid: 'Επικυρωμένο'
+};
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
+
+function showMessage(target, message, type = 'success') {
+  const el = typeof target === 'string' ? document.querySelector(target) : target;
+  if (!el) return;
+  el.innerHTML = message ? `<div class="alert ${type}">${escapeHtml(message)}</div>` : '';
+}
+
+async function requestJson(url, options = {}) {
+  const response = await fetch(url, { credentials: 'same-origin', ...options });
+  let data = null;
+  try { data = await response.json(); } catch (err) { data = { ok: false, message: 'Μη έγκυρη απάντηση από τον διακομιστή.' }; }
+  if (!response.ok || data.ok === false) {
+    throw new Error(data.message || 'Παρουσιάστηκε σφάλμα.');
+  }
+  return data;
+}
+
+function formToJson(form) {
+  const data = new FormData(form);
+  const obj = {};
+  for (const [key, value] of data.entries()) obj[key] = value;
+  return obj;
+}
+
+function updateNavigation(session) {
+  const user = session?.user || null;
+  document.querySelectorAll('[data-auth="guest"]').forEach(el => el.classList.toggle('hidden', !!user));
+  document.querySelectorAll('[data-auth="auth"]').forEach(el => el.classList.toggle('hidden', !user));
+  document.querySelectorAll('[data-role]').forEach(el => {
+    const allowed = el.dataset.role.split(',').map(x => x.trim());
+    el.classList.toggle('hidden', !user || !allowed.includes(user.role));
+  });
+  const logoutLink = document.querySelector('#logoutLink');
+  if (logoutLink) {
+    logoutLink.onclick = async (event) => {
+      event.preventDefault();
+      await requestJson('php/logout.php', { method: 'POST' });
+      window.location.href = 'index.html';
+    };
+  }
+}
+
+function protectPage(session) {
+  const requires = document.body.dataset.requires;
+  if (!requires) return;
+  const user = session?.user || null;
+  if (requires === 'auth' && !user) {
+    window.location.href = 'login.html';
+    return;
+  }
+  const allowed = requires.split(',').map(x => x.trim());
+  if (requires !== 'auth' && (!user || !allowed.includes(user.role))) {
+    window.location.href = user ? 'index.html' : 'login.html';
+  }
+}
+
+function renderBadge(text, kind='') {
+  return `<span class="badge ${escapeHtml(kind)}">${escapeHtml(text)}</span>`;
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  const menuToggle = document.querySelector('.menu-toggle');
+  const navMenu = document.querySelector('.nav-menu');
+  if (menuToggle && navMenu) {
+    menuToggle.addEventListener('click', () => navMenu.classList.toggle('open'));
+  }
+
+  let session = { authenticated: false, user: null };
+  try { session = await requestJson('php/session.php'); } catch (err) {}
+  window.currentSession = session;
+  window.currentUser = session.user || null;
+  updateNavigation(session);
+  protectPage(session);
+  if (typeof window.pageInit === 'function') window.pageInit(session);
+});
+</script>
+  <title>Πρωτάθλημα Βόλεϊ | Εγγραφή</title>
+  <script>
+
+function validateSignup(obj) {
+  const errors = [];
+
+  if (/\d/.test(obj.first_name || '')) {
+    errors.push('Το όνομα δεν πρέπει να περιέχει ψηφίο.');
+  }
+
+  if (/\d/.test(obj.last_name || '')) {
+    errors.push('Το επίθετο δεν πρέπει να περιέχει ψηφίο.');
+  }
+
+  if (!['club_admin', 'referee'].includes(obj.role)) {
+    errors.push('Πρέπει να επιλεγεί ρόλος.');
+  }
+
+  if (!/^\d{10}$/.test(obj.phone || '')) {
+    errors.push('Το τηλέφωνο πρέπει να έχει ακριβώς 10 ψηφία.');
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(obj.email || '')) {
+    errors.push('Το email δεν έχει σωστή μορφή.');
+  }
+
+  if (/\s/.test(obj.username || '') || !(obj.username || '').trim()) {
+    errors.push('Το όνομα χρήστη δεν πρέπει να είναι κενό ή να περιέχει κενό χαρακτήρα.');
+  }
+
+  if (!/^.{5,}$/.test(obj.password || '') || !/[^A-Za-z0-9]/.test(obj.password || '')) {
+    errors.push('Ο κωδικός πρόσβασης πρέπει να έχει τουλάχιστον 5 χαρακτήρες και ένα σύμβολο.');
+  }
+
+  if (obj.password !== obj.confirm_password) {
+    errors.push('Η επιβεβαίωση κωδικού πρέπει να είναι ίδια με τον κωδικό πρόσβασης.');
+  }
+
+  return errors;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const form = document.querySelector('#signupForm');
+  const button = document.querySelector('#createAccountBtn');
+
+  if (!form || !button) return;
+
+  let submitting = false;
+
+  async function submitSignup(event) {
+    if (event) event.preventDefault();
+    if (submitting) return;
+
+    const obj = formToJson(form);
+    const errors = validateSignup(obj);
+
+    if (errors.length) {
+      showMessage('#signupMessage', errors.join(' '), 'error');
+      return;
+    }
+
+    submitting = true;
+    button.disabled = true;
+    button.textContent = 'Γίνεται εγγραφή...';
+
+    try {
+      const data = await requestJson('php/signup.php', {
+        method: 'POST',
+        body: new FormData(form)
+      });
+
+      showMessage('#signupMessage', data.message, 'success');
+      form.reset();
+    } catch (err) {
+      showMessage('#signupMessage', err.message, 'error');
+    } finally {
+      submitting = false;
+      button.disabled = false;
+      button.textContent = 'Δημιουργία λογαριασμού';
+    }
+  }
+
+  form.addEventListener('submit', submitSignup);
+  button.addEventListener('click', submitSignup);
+});
+</script>
+</head>
+<body >
+<header class="site-header">
+  <div class="container header-row">
+    <a class="brand" href="index.html"><span>Πρωτάθλημα Βόλεϊ</span></a>
+    <button class="menu-toggle" aria-label="Άνοιγμα μενού">☰ Μενού</button>
+    <nav class="nav-menu">
+      <ul class="nav-list">
+        <li><a href="index.html">Αρχική</a></li>
+        <li><a href="clubs.html">Ομάδες</a></li>
+        <li><a href="matches.html">Αγώνες</a></li>
+        <li><a href="table.html">Βαθμολογία</a></li>
+        <li><a href="add_result.html" data-role="referee,admin">Αποτέλεσμα</a></li>
+        <li><a href="add_club.html" data-role="club_admin,admin">Σύλλογος</a></li>
+        <li><a href="admin.html" data-role="admin">Διαχείριση</a></li>
+        <li><a href="profile.html" data-auth="auth">Προφίλ</a></li>
+        <li><a href="sign-up.html" data-auth="guest">Εγγραφή</a></li>
+        <li><a href="login.html" data-auth="guest">Είσοδος</a></li>
+        <li><a href="#" id="logoutLink" data-auth="auth">Έξοδος</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main>
+
+<section class="container signup-card">
+  <h1 class="page-title">Εγγραφή χρήστη</h1>
+  <article class="form-section">
+    <div id="signupMessage"></div>
+    <form id="signupForm" class="form-grid" method="post" action="php/signup.php">
+      <div class="form-grid two-col">
+        <div><label for="first_name">Όνομα</label><input id="first_name" name="first_name" type="text" required></div>
+        <div><label for="last_name">Επίθετο</label><input id="last_name" name="last_name" type="text" required></div>
+        <div><label for="role">Ρόλος</label><select id="role" name="role" required><option value="">Επιλογή</option><option value="club_admin">Διαχειριστής συλλόγου</option><option value="referee">Διαιτητής</option></select></div>
+        <div><label for="phone">Τηλέφωνο</label><input id="phone" name="phone" type="tel" required placeholder="6912345678"></div>
+        <div><label for="email">Email</label><input id="email" name="email" type="email" required></div>
+        <div><label for="su_username">Όνομα χρήστη</label><input id="su_username" name="username" type="text" required></div>
+        <div><label for="su_password">Κωδικός πρόσβασης</label><input id="su_password" name="password" type="password" required placeholder="π.χ. Test#123"></div>
+        <div><label for="confirm_password">Επιβεβαίωση κωδικού</label><input id="confirm_password" name="confirm_password" type="password" required></div>
+      </div>
+      <div><button type="submit" id="createAccountBtn">Δημιουργία λογαριασμού</button></div>
+    </form>
+    <div class="auth-links"><a href="login.html">Έχεις ήδη λογαριασμό; Σύνδεση</a></div>
+  </article>
+</section>
+
+</main>
+<footer class="site-footer"><div class="container"><strong>Πρωτάθλημα Βόλεϊ</strong> · Πλήρης ενημέρωση για ομάδες, αγώνες, αποτελέσματα και βαθμολογία.</div></footer>
+</body>
+</html>

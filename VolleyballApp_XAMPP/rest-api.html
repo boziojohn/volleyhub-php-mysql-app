@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <title>VolleyballApp REST API - Swagger Documentation</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body { font-family: Arial, sans-serif; line-height: 1.6; margin: 0; background: #f4f7fb; color: #222; }
+    header { background: #1a5276; color: white; padding: 24px; text-align: center; }
+    main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    section { background: white; border-radius: 12px; padding: 22px; margin-bottom: 20px; box-shadow: 0 3px 12px rgba(0,0,0,.08); }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border: 1px solid #d6dee8; padding: 10px; text-align: left; vertical-align: top; }
+    th { background: #1a5276; color: white; }
+    code, pre { background: #eef3f8; border-radius: 6px; }
+    code { padding: 2px 5px; }
+    pre { padding: 14px; overflow-x: auto; }
+    .method { font-weight: bold; }
+    .get { color: #0b6fc6; }
+    .post { color: #17813a; }
+    .put { color: #c77c00; }
+    .delete { color: #c0392b; }
+    .note { background:#fff7df; border-left: 5px solid #f39c12; padding: 12px 14px; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>VolleyballApp REST API</h1>
+  <p>Swagger / OpenAPI τεκμηρίωση για τους συλλόγους</p>
+</header>
+<main>
+  <section>
+    <h2>Βασική λογική REST API</h2>
+    <p>
+      Το REST API αντιμετωπίζει τους συλλόγους ως πόρους/resources. 
+      Η επικοινωνία γίνεται με HTTP μεθόδους και τα δεδομένα ανταλλάσσονται σε μορφή JSON.
+    </p>
+    <table>
+      <thead><tr><th>CRUD</th><th>HTTP μέθοδος</th><th>Χρήση στην εφαρμογή</th></tr></thead>
+      <tbody>
+        <tr><td>Create</td><td class="method post">POST</td><td>Προσθήκη νέου συλλόγου</td></tr>
+        <tr><td>Read</td><td class="method get">GET</td><td>Εμφάνιση ενός ή όλων των συλλόγων</td></tr>
+        <tr><td>Update</td><td class="method put">PUT</td><td>Τροποποίηση υπάρχοντος συλλόγου</td></tr>
+        <tr><td>Delete</td><td class="method delete">DELETE</td><td>Διαγραφή συλλόγου</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Endpoints</h2>
+    <table>
+      <thead><tr><th>Μέθοδος</th><th>Endpoint</th><th>Περιγραφή</th></tr></thead>
+      <tbody>
+        <tr><td class="method get">GET</td><td><code>api.php</code></td><td>Επιστρέφει όλους τους συλλόγους σε JSON.</td></tr>
+        <tr><td class="method get">GET</td><td><code>api.php?id=1</code></td><td>Επιστρέφει έναν σύλλογο με βάση το id.</td></tr>
+        <tr><td class="method post">POST</td><td><code>api.php</code></td><td>Προσθέτει νέο σύλλογο με δεδομένα JSON.</td></tr>
+        <tr><td class="method put">PUT</td><td><code>api.php?id=1</code></td><td>Τροποποιεί τον σύλλογο με id=1.</td></tr>
+        <tr><td class="method delete">DELETE</td><td><code>api.php?id=1</code></td><td>Διαγράφει τον σύλλογο με id=1.</td></tr>
+      </tbody>
+    </table>
+    <p class="note">
+      Το αρχείο <code>.htaccess</code> επιτρέπει και πιο καθαρά endpoints:
+      <code>api/all</code>, <code>api/add</code>, <code>api/1</code>.
+    </p>
+  </section>
+
+  <section>
+    <h2>Παράδειγμα GET</h2>
+    <pre>GET http://localhost/VolleyballApp_XAMPP/api.php?id=1</pre>
+    <pre>{
+  "ok": true,
+  "club": {
+    "id": 1,
+    "name": "Ολυμπιακός",
+    "coach": "Προπονητής Ομάδας",
+    "players": []
+  }
+}</pre>
+  </section>
+
+  <section>
+    <h2>Παράδειγμα POST / PUT JSON body</h2>
+    <pre>{
+  "name": "Νέος Σύλλογος",
+  "coach": "Νίκος Παπαδόπουλος",
+  "website": "https://example.com",
+  "video_url": "https://www.youtube.com/embed/example",
+  "logo": "media/logos/new-logo.png",
+  "photo": "media/photos/new-photo.jpg",
+  "players": [
+    {
+      "jersey_number": 1,
+      "first_name": "Παίκτης",
+      "last_name": "Ένα",
+      "position": "Πασαδόρος",
+      "birthdate": "2000-01-01"
+    }
+  ]
+}</pre>
+    <p class="note">
+      Στην κανονική εφαρμογή απαιτούνται 12 παίκτες/παίκτριες, όπως ζητάει η εκφώνηση.
+    </p>
+  </section>
+
+  <section>
+    <h2>Swagger / OpenAPI αρχείο</h2>
+    <p>
+      Το αρχείο OpenAPI βρίσκεται εδώ:
+      <a href="swagger.json"><code>docs/swagger.json</code></a>
+    </p>
+    <p>
+      Μπορεί να ανοιχτεί σε Swagger Editor ή άλλο OpenAPI viewer.
+    </p>
+  </section>
+</main>
+</body>
+</html>
